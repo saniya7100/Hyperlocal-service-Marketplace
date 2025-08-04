@@ -1,18 +1,17 @@
 //It is a updatelocation controller that check the sender is user or provider then also check it send valid coordinate then use findById method and update the location of user/provider;
 import User from '../models/User.js';
+import Provider from '../models/Provider.js';
 
 export async function updateUserLocation(req, res) {
   try {
     const userId = req.user.id;
 
-    //Ensure only 'user' or 'provider' can update location;
     if (!['user', 'provider'].includes(req.user.role)) {
       return res.status(403).json({ message: 'Only users and providers can update location' });
     }
 
-    const { coordinates } = req.body; // expects [lng, lat];
+    const { coordinates } = req.body;
 
-    //checking that the coordinate is array, his length is 2 and both coordinate is number;
     if (
       !Array.isArray(coordinates) ||
       coordinates.length !== 2 ||
@@ -22,6 +21,7 @@ export async function updateUserLocation(req, res) {
       return res.status(400).json({ message: 'Invalid coordinates format. Expected [lng, lat]' });
     }
 
+    //Update location in User schema;
     const user = await User.findByIdAndUpdate(
       userId,
       { location: { type: 'Point', coordinates } },
@@ -30,6 +30,14 @@ export async function updateUserLocation(req, res) {
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
+    }
+
+    //If role is provider, update Provider collection too;
+    if (req.user.role === 'provider') {
+      await Provider.findOneAndUpdate(
+        { userId: userId },
+        { location: { type: 'Point', coordinates } }
+      );
     }
 
     res.json({
